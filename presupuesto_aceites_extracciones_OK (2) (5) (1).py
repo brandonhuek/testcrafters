@@ -34,7 +34,7 @@ lang = {
         "cif_nif": "CIF/NIF",
         "telefono": "Teléfono de contacto",
         "email": "Email",
-        "observaciones": "Observaciones",
+        "observaciones": "Observaciones", # This will be changed to "Observaciones a tener en cuenta"
         "modalidad": "Modalidad",
         "bolsas": "Indica cuántas bolsas quieres por cada formato:",
         "minimo": "El mínimo para la modalidad",
@@ -88,7 +88,9 @@ lang = {
         "pais": "País",
         "iva_anulado_info": "IVA anulado por ser cliente intracomunitario.",
         "recargo_anulado_info": "Recargo de equivalencia anulado (solo aplica en España).",
-        "total_precio_granel_pactado": "Total precio Granel pactado (€) *Introducir precio sin IVA"
+        "total_precio_granel_pactado": "Total precio Granel pactado (€) *Introducir precio sin IVA",
+        "observaciones_a_tener_en_cuenta": "Observaciones a tener en cuenta",
+        "placeholder_observaciones": "Especificar tipo de variedad negociada, especificar cantidad de bolsas y para que producto; Ejemplo ; 1000g de Fruit Cake: 500 Bolsas de 1g y 250 bolsas de 2g, 1000g Iceolator: 1000 bolsas de 1g"
     },
     "English": {
         "datos_cliente": "Customer Tax Information",
@@ -97,7 +99,7 @@ lang = {
         "cif_nif": "Tax ID (CIF/NIF)",
         "telefono": "Contact Phone",
         "email": "Email",
-        "observaciones": "Notes",
+        "observaciones": "Notes", # This will be changed to "Observations to consider"
         "modalidad": "Packaging Option",
         "bolsas": "Enter how many bags you want per format:",
         "minimo": "Minimum for selected option is",
@@ -148,7 +150,9 @@ lang = {
         "granel_pregunta": "How will you manage the bulk product?",
         "granel_envio_propio": "I will send it myself (I assume shipping costs and possible duties)",
         "granel_negociar": "I will negotiate it with Innovation Crafters",
-        "total_precio_granel_pactado": "Total agreed Bulk price (€) *Enter price without VAT"
+        "total_precio_granel_pactado": "Total agreed Bulk price (€) *Enter price without VAT",
+        "observaciones_a_tener_en_cuenta": "Observations to consider",
+        "placeholder_observaciones": "Specify negotiated variety type, specify quantity of bags and for which product; Example: 1000g of Fruit Cake: 500 1g bags and 250 2g bags, 1000g Iceolator: 1000 1g bags"
     }
 }[idioma]
 
@@ -253,18 +257,19 @@ def generar_pdf(nombre, empresa, cif_nif, telefono, email, pais, direccion_fisca
         c.drawString(2 * cm, y, linea)
         y -= 0.4 * cm
     
-    if observaciones:
-        c.drawString(2 * cm, y, f"{lang['observaciones']}: {observaciones}")
-        y -= 0.4 * cm
-
+    # Moved observaciones here, now "Observaciones a tener en cuenta"
     y -= 0.3 * cm
     c.setFont("Helvetica-Bold", 11)
     c.drawString(2 * cm, y, "📦 Detalles del presupuesto:")
     y -= 0.5 * cm
     c.setFont("Helvetica", 10)
 
-    # Calcular IVA para el PDF
-    # The base for IVA now includes total_precio_granel_pactado for both product types
+    # Add "Observaciones a tener en cuenta" to PDF details
+    if observaciones:
+        c.drawString(2 * cm, y, f"{lang['observaciones_a_tener_en_cuenta']}: {observaciones}")
+        y -= 0.4 * cm
+    
+    # Calculate IVA for the PDF
     base_imponible_para_iva = (coste_botellas + coste_extracciones + envio + total_precio_granel_pactado) if materia_prima == "Aceites CBD o Extracciones (Crumble, Isolado, Cristales)" else (precio_mano_obra + coste_total_bolsas + envio + total_precio_granel_pactado)
     iva_pdf = iva_aplicado * (base_imponible_para_iva + recargo)
 
@@ -276,7 +281,7 @@ def generar_pdf(nombre, empresa, cif_nif, telefono, email, pais, direccion_fisca
             f"Coste base productos: {(coste_botellas + coste_extracciones):.2f} €",
         ]
         if total_precio_granel_pactado > 0:
-            detalles.append(f"Total precio Granel pactado (sin IVA): {total_precio_granel_pactado:.2f} €") # Modified line
+            detalles.append(f"Total precio Granel pactado (sin IVA): {total_precio_granel_pactado:.2f} €")
         detalles.extend([
             f"Envío ({'Standard' if 'Standard' in tipo_envio else 'Express'}): {envio:.2f} €",
             f"Subtotal (Base + Envío + Granel): {(coste_botellas + coste_extracciones + envio + total_precio_granel_pactado):.2f} €",
@@ -295,7 +300,7 @@ def generar_pdf(nombre, empresa, cif_nif, telefono, email, pais, direccion_fisca
             detalles.append(f"Gestión de producto a granel: {granel_gestion}")
         
         if total_precio_granel_pactado > 0:
-            detalles.append(f"Total precio Granel pactado (sin IVA): {total_precio_granel_pactado:.2f} €") # Modified line
+            detalles.append(f"Total precio Granel pactado (sin IVA): {total_precio_granel_pactado:.2f} €")
 
         detalles.extend([
             f"Envío ({'Standard' if 'Standard' in tipo_envio else 'Express'}): {envio:.2f} €",
@@ -377,7 +382,7 @@ def guardar_presupuesto_en_sheets(datos_presupuesto):
         if not worksheet.row_values(1): # Si la primera fila está vacía, asume que no hay encabezados
             headers = [
                 "Fecha", "Nombre", "Empresa", "CIF/NIF", "Teléfono", "Email", "País",
-                "Dirección Fiscal", "Dirección de Envío", "Observaciones",
+                "Dirección Fiscal", "Dirección de Envío", "Observaciones", # This header will now be for "Observaciones a tener en cuenta"
                 "Materia Prima", "Modalidad", "Unidades Botellas", "Unidades Extracciones",
                 "Coste Botellas", "Coste Extracciones", "Precio Mano Obra", "Coste Total Bolsas",
                 "Total Kg", "Bolsas (Detalle)", "Gestión Granel", "Total Precio Granel Pactado", "Tipo Envío",
@@ -396,7 +401,7 @@ def guardar_presupuesto_en_sheets(datos_presupuesto):
             datos_presupuesto.get("País", ""),
             datos_presupuesto.get("Dirección Fiscal", ""),
             datos_presupuesto.get("Dirección de Envío", ""),
-            datos_presupuesto.get("Observaciones", ""),
+            datos_presupuesto.get("Observaciones", ""), # This will now store "Observaciones a tener en cuenta"
             datos_presupuesto.get("Materia Prima", ""),
             datos_presupuesto.get("Modalidad", ""),
             datos_presupuesto.get("Unidades Botellas", 0),
@@ -517,7 +522,7 @@ elif st.session_state.current_page == "presupuesto":
         direccion_fiscal = st.text_area("Dirección fiscal completa *", 
                                     help="Calle, número, piso, código postal, población, provincia", 
                                     key="dir_fiscal")
-        observaciones = st.text_area(lang["observaciones"])
+        # Removed observaciones from here
 
     # --- Dirección de envío ---
     st.subheader("🚚 Dirección de Envío")
@@ -550,6 +555,7 @@ elif st.session_state.current_page == "presupuesto":
     bolsas = {}
     granel_gestion = ""
     total_precio_granel_pactado = 0.0 # Initialize the new variable
+    observaciones = "" # Initialize observations here
 
     # --- Lógica condicional según la materia prima ---
     if materia_prima == "Flores y Hachises":
@@ -637,6 +643,11 @@ elif st.session_state.current_page == "presupuesto":
     if materia_prima == "Flores y Hachises" and modalidad == "Premium":
         imagenes = st.file_uploader(lang["imagenes"], type=["png", "jpg", "jpeg"], accept_multiple_files=True)
 
+    # --- Observaciones a tener en cuenta (Moved here) ---
+    st.subheader(lang["observaciones_a_tener_en_cuenta"])
+    observaciones = st.text_area("", placeholder=lang["placeholder_observaciones"], key="observaciones_final")
+
+
     # --- Cálculo del presupuesto total ---
     envio = 0.0
     base = 0.0
@@ -714,7 +725,6 @@ elif st.session_state.current_page == "presupuesto":
         if total_precio_granel_pactado <= 0:
             errores_validacion.append(f"El campo '{lang['total_precio_granel_pactado']}' es obligatorio y debe ser mayor que 0 para Aceites CBD o Extracciones.")
 
-
     if errores_validacion:
         mostrar_boton = False
         for error in errores_validacion:
@@ -744,7 +754,7 @@ elif st.session_state.current_page == "presupuesto":
                 "País": pais,
                 "Dirección Fiscal": direccion_fiscal,
                 "Dirección de Envío": direccion_envio,
-                "Observaciones": observaciones,
+                "Observaciones": observaciones, # Now stores "Observaciones a tener en cuenta"
                 "Materia Prima": materia_prima,
                 "Modalidad": modalidad,
                 "Unidades Botellas": unidades_botellas,
