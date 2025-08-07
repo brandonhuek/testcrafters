@@ -88,7 +88,7 @@ lang = {
         "pais": "País",
         "iva_anulado_info": "IVA anulado por ser cliente intracomunitario.",
         "recargo_anulado_info": "Recargo de equivalencia anulado (solo aplica en España).",
-        "total_precio_granel_pactado": "Total precio Granel pactado (€) *"
+        "total_precio_granel_pactado": "Total precio Granel pactado (€) *Introducir precio sin IVA"
     },
     "English": {
         "datos_cliente": "Customer Tax Information",
@@ -148,7 +148,7 @@ lang = {
         "granel_pregunta": "How will you manage the bulk product?",
         "granel_envio_propio": "I will send it myself (I assume shipping costs and possible duties)",
         "granel_negociar": "I will negotiate it with Innovation Crafters",
-        "total_precio_granel_pactado": "Total agreed Bulk price (€) *"
+        "total_precio_granel_pactado": "Total agreed Bulk price (€) *Enter price without VAT"
     }
 }[idioma]
 
@@ -264,7 +264,8 @@ def generar_pdf(nombre, empresa, cif_nif, telefono, email, pais, direccion_fisca
     c.setFont("Helvetica", 10)
 
     # Calcular IVA para el PDF
-    base_imponible_para_iva = (coste_botellas + coste_extracciones + envio) if materia_prima == "Aceites CBD o Extracciones (Crumble, Isolado, Cristales)" else (precio_mano_obra + coste_total_bolsas + envio + total_precio_granel_pactado)
+    # The base for IVA now includes total_precio_granel_pactado for both product types
+    base_imponible_para_iva = (coste_botellas + coste_extracciones + envio + total_precio_granel_pactado) if materia_prima == "Aceites CBD o Extracciones (Crumble, Isolado, Cristales)" else (precio_mano_obra + coste_total_bolsas + envio + total_precio_granel_pactado)
     iva_pdf = iva_aplicado * (base_imponible_para_iva + recargo)
 
     detalles = []
@@ -273,12 +274,16 @@ def generar_pdf(nombre, empresa, cif_nif, telefono, email, pais, direccion_fisca
             f"Botellas 10ml: {unidades_botellas} unidades - {coste_botellas:.2f} €",
             f"Frascos extracciones 3g: {unidades_extracciones} unidades - {coste_extracciones:.2f} €",
             f"Coste base productos: {(coste_botellas + coste_extracciones):.2f} €",
+        ]
+        if total_precio_granel_pactado > 0:
+            detalles.append(f"Total precio Granel pactado (sin IVA): {total_precio_granel_pactado:.2f} €") # Modified line
+        detalles.extend([
             f"Envío ({'Standard' if 'Standard' in tipo_envio else 'Express'}): {envio:.2f} €",
-            f"Subtotal (Base + Envío): {(coste_botellas + coste_extracciones + envio):.2f} €",
+            f"Subtotal (Base + Envío + Granel): {(coste_botellas + coste_extracciones + envio + total_precio_granel_pactado):.2f} €",
             f"Recargo de equivalencia (5.2%): {recargo:.2f} €",
             f"IVA ({iva_aplicado*100:.0f}%): {iva_pdf:.2f} €", # Usar iva_pdf
             f"TOTAL: {total:.2f} €"
-        ]
+        ])
     else:
         detalles = [
             f"Modalidad: {modalidad}",
@@ -290,7 +295,7 @@ def generar_pdf(nombre, empresa, cif_nif, telefono, email, pais, direccion_fisca
             detalles.append(f"Gestión de producto a granel: {granel_gestion}")
         
         if total_precio_granel_pactado > 0:
-            detalles.append(f"Total precio Granel pactado: {total_precio_granel_pactado:.2f} €")
+            detalles.append(f"Total precio Granel pactado (sin IVA): {total_precio_granel_pactado:.2f} €") # Modified line
 
         detalles.extend([
             f"Envío ({'Standard' if 'Standard' in tipo_envio else 'Express'}): {envio:.2f} €",
@@ -609,6 +614,10 @@ elif st.session_state.current_page == "presupuesto":
 
         coste_botellas = unidades_botellas * 2.50
         coste_extracciones = unidades_extracciones * 2.30
+        
+        # New input field for "Aceites CBD o Extracciones"
+        total_precio_granel_pactado = st.number_input(lang["total_precio_granel_pactado"], min_value=0.0, value=0.0, step=0.01, key="granel_pactado_aceites_extracciones")
+
 
         st.markdown(f"**Total productos: {(coste_botellas + coste_extracciones):.2f} €**")
 
@@ -637,7 +646,7 @@ elif st.session_state.current_page == "presupuesto":
             envio = 0.0
         else:
             envio = 0.20 * (unidades_botellas + unidades_extracciones)
-        base = coste_botellas + coste_extracciones + envio
+        base = coste_botellas + coste_extracciones + envio + total_precio_granel_pactado # Add new cost here
     else: # Flores y Hachises
         envio = 50.0 * total_kg if "Express" in tipo_envio else 5.0
         base = precio_mano_obra + coste_total_bolsas + envio + total_precio_granel_pactado # Add new cost here
@@ -700,6 +709,11 @@ elif st.session_state.current_page == "presupuesto":
         condicion_extracciones_ok = unidades_extracciones >= 150
         if not (condicion_botellas_ok or condicion_extracciones_ok):
             errores_validacion.append(lang["advertencia_minimo_aceites_extracciones"])
+        
+        # Validation for the new field in "Aceites CBD o Extracciones"
+        if total_precio_granel_pactado <= 0:
+            errores_validacion.append(f"El campo '{lang['total_precio_granel_pactado']}' es obligatorio y debe ser mayor que 0 para Aceites CBD o Extracciones.")
+
 
     if errores_validacion:
         mostrar_boton = False
