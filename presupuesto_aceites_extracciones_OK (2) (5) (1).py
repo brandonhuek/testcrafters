@@ -87,7 +87,8 @@ lang = {
         "granel_negociar": "Lo voy a negociar con Innovation Crafters",
         "pais": "País",
         "iva_anulado_info": "IVA anulado por ser cliente intracomunitario.",
-        "recargo_anulado_info": "Recargo de equivalencia anulado (solo aplica en España)."
+        "recargo_anulado_info": "Recargo de equivalencia anulado (solo aplica en España).",
+        "total_precio_granel_pactado": "Total precio Granel pactado (€) *"
     },
     "English": {
         "datos_cliente": "Customer Tax Information",
@@ -146,7 +147,8 @@ lang = {
         """,
         "granel_pregunta": "How will you manage the bulk product?",
         "granel_envio_propio": "I will send it myself (I assume shipping costs and possible duties)",
-        "granel_negociar": "I will negotiate it with Innovation Crafters"
+        "granel_negociar": "I will negotiate it with Innovation Crafters",
+        "total_precio_granel_pactado": "Total agreed Bulk price (€) *"
     }
 }[idioma]
 
@@ -212,7 +214,7 @@ def enviar_email_con_adjunto(destinatario_email, pdf_buffer_data, nombre_archivo
 # --- Función para generar el PDF (se mantiene global) ---
 def generar_pdf(nombre, empresa, cif_nif, telefono, email, pais, direccion_fiscal, direccion_envio, observaciones,
                 materia_prima, modalidad, unidades_botellas, unidades_extracciones, coste_botellas, coste_extracciones,
-                precio_mano_obra, coste_total_bolsas, total_kg, bolsas, granel_gestion, tipo_envio, recargo, iva_aplicado, total, envio):
+                precio_mano_obra, coste_total_bolsas, total_kg, bolsas, granel_gestion, total_precio_granel_pactado, tipo_envio, recargo, iva_aplicado, total, envio):
     pdf_buffer = BytesIO()
     c = canvas.Canvas(pdf_buffer, pagesize=A4)
     width, height = A4
@@ -262,7 +264,7 @@ def generar_pdf(nombre, empresa, cif_nif, telefono, email, pais, direccion_fisca
     c.setFont("Helvetica", 10)
 
     # Calcular IVA para el PDF
-    base_imponible_para_iva = (coste_botellas + coste_extracciones + envio) if materia_prima == "Aceites CBD o Extracciones (Crumble, Isolado, Cristales)" else (precio_mano_obra + coste_total_bolsas + envio)
+    base_imponible_para_iva = (coste_botellas + coste_extracciones + envio) if materia_prima == "Aceites CBD o Extracciones (Crumble, Isolado, Cristales)" else (precio_mano_obra + coste_total_bolsas + envio + total_precio_granel_pactado)
     iva_pdf = iva_aplicado * (base_imponible_para_iva + recargo)
 
     detalles = []
@@ -283,14 +285,20 @@ def generar_pdf(nombre, empresa, cif_nif, telefono, email, pais, direccion_fisca
             f"Total kg: {total_kg:.2f} kg",
             f"Coste bolsas: {coste_total_bolsas:.2f} €",
             f"Mano de obra: {precio_mano_obra:.2f} €",
+        ]
+        if modalidad == "Premium" and granel_gestion:
+            detalles.append(f"Gestión de producto a granel: {granel_gestion}")
+        
+        if total_precio_granel_pactado > 0:
+            detalles.append(f"Total precio Granel pactado: {total_precio_granel_pactado:.2f} €")
+
+        detalles.extend([
             f"Envío ({'Standard' if 'Standard' in tipo_envio else 'Express'}): {envio:.2f} €",
-            f"Subtotal (Base + Envío): {(precio_mano_obra + coste_total_bolsas + envio):.2f} €",
+            f"Subtotal (Base + Envío + Granel): {(precio_mano_obra + coste_total_bolsas + envio + total_precio_granel_pactado):.2f} €",
             f"Recargo de equivalencia (5.2%): {recargo:.2f} €",
             f"IVA ({iva_aplicado*100:.0f}%): {iva_pdf:.2f} €", # Usar iva_pdf
             f"TOTAL: {total:.2f} €"
-        ]
-        if modalidad == "Premium" and granel_gestion:
-            detalles.insert(2, f"Gestión de producto a granel: {granel_gestion}")
+        ])
 
     for detalle in detalles:
         c.drawString(2 * cm, y, detalle)
@@ -367,7 +375,7 @@ def guardar_presupuesto_en_sheets(datos_presupuesto):
                 "Dirección Fiscal", "Dirección de Envío", "Observaciones",
                 "Materia Prima", "Modalidad", "Unidades Botellas", "Unidades Extracciones",
                 "Coste Botellas", "Coste Extracciones", "Precio Mano Obra", "Coste Total Bolsas",
-                "Total Kg", "Bolsas (Detalle)", "Gestión Granel", "Tipo Envío",
+                "Total Kg", "Bolsas (Detalle)", "Gestión Granel", "Total Precio Granel Pactado", "Tipo Envío",
                 "Recargo Equivalencia", "IVA Aplicado", "Total Presupuesto"
             ]
             worksheet.append_row(headers)
@@ -395,6 +403,7 @@ def guardar_presupuesto_en_sheets(datos_presupuesto):
             datos_presupuesto.get("Total Kg", 0.0),
             str(datos_presupuesto.get("Bolsas (Detalle)", {})), # Convertir diccionario a string
             datos_presupuesto.get("Gestión Granel", ""),
+            datos_presupuesto.get("Total Precio Granel Pactado", 0.0), # Nuevo campo
             datos_presupuesto.get("Tipo Envío", ""),
             datos_presupuesto.get("Recargo Equivalencia", 0.0),
             datos_presupuesto.get("IVA Aplicado", 0.0),
@@ -535,6 +544,7 @@ elif st.session_state.current_page == "presupuesto":
     total_kg = 0.0
     bolsas = {}
     granel_gestion = ""
+    total_precio_granel_pactado = 0.0 # Initialize the new variable
 
     # --- Lógica condicional según la materia prima ---
     if materia_prima == "Flores y Hachises":
@@ -542,12 +552,18 @@ elif st.session_state.current_page == "presupuesto":
 
         if modalidad == "Standard":
             st.info(lang["modalidad_standard_desc"])
+            total_precio_granel_pactado = st.number_input(lang["total_precio_granel_pactado"], min_value=0.0, value=0.0, step=0.01, key="granel_pactado_standard")
         elif modalidad == "Premium":
             st.info(lang["modalidad_premium_desc"])
             st.markdown(f"**{lang['granel_pregunta']}**")
             granel_gestion = st.radio("", [lang["granel_envio_propio"], lang["granel_negociar"]], key="granel_gestion_radio")
+            if granel_gestion == lang["granel_negociar"]:
+                total_precio_granel_pactado = st.number_input(lang["total_precio_granel_pactado"], min_value=0.0, value=0.0, step=0.01, key="granel_pactado_premium")
+            else:
+                total_precio_granel_pactado = 0.0 # No cost if client sends it themselves
         elif modalidad == "Platino":
             st.info(lang["modalidad_platino_desc"])
+            total_precio_granel_pactado = st.number_input(lang["total_precio_granel_pactado"], min_value=0.0, value=0.0, step=0.01, key="granel_pactado_platino")
 
         st.subheader(lang["bolsas"])
         formatos = ["1g", "2g", "3g", "5g", "10g", "20g", "50g", "100g"]
@@ -622,9 +638,9 @@ elif st.session_state.current_page == "presupuesto":
         else:
             envio = 0.20 * (unidades_botellas + unidades_extracciones)
         base = coste_botellas + coste_extracciones + envio
-    else:
+    else: # Flores y Hachises
         envio = 50.0 * total_kg if "Express" in tipo_envio else 5.0
-        base = precio_mano_obra + coste_total_bolsas + envio
+        base = precio_mano_obra + coste_total_bolsas + envio + total_precio_granel_pactado # Add new cost here
 
     recargo = 0.052 * base if recargo_eq_value == "Sí" else 0.0
 
@@ -669,8 +685,15 @@ elif st.session_state.current_page == "presupuesto":
         minimo_requerido = minimos.get(modalidad, 0)
         if total_kg < minimo_requerido:
             errores_validacion.append(f"❌ No puedes descargar el presupuesto: la modalidad {modalidad} requiere mínimo {minimo_requerido} kg.")
-        if modalidad == "Premium" and not granel_gestion:
-            errores_validacion.append(f"Por favor, selecciona una opción para la gestión del producto a granel en la modalidad Premium.")
+        
+        if modalidad == "Premium":
+            if not granel_gestion:
+                errores_validacion.append(f"Por favor, selecciona una opción para la gestión del producto a granel en la modalidad Premium.")
+            elif granel_gestion == lang["granel_negociar"] and total_precio_granel_pactado <= 0:
+                errores_validacion.append(f"El campo '{lang['total_precio_granel_pactado']}' es obligatorio y debe ser mayor que 0 para la modalidad Premium si se negocia con Innovation Crafters.")
+        elif modalidad in ["Standard", "Platino"] and total_precio_granel_pactado <= 0:
+            errores_validacion.append(f"El campo '{lang['total_precio_granel_pactado']}' es obligatorio y debe ser mayor que 0 para la modalidad {modalidad}.")
+
 
     elif materia_prima == "Aceites CBD o Extracciones (Crumble, Isolado, Cristales)":
         condicion_botellas_ok = unidades_botellas >= 100
@@ -689,7 +712,7 @@ elif st.session_state.current_page == "presupuesto":
             # Pasar todos los parámetros necesarios a generar_pdf
             pdf_buffer = generar_pdf(nombre, empresa, cif_nif, telefono, email, pais, direccion_fiscal, direccion_envio, observaciones,
                                     materia_prima, modalidad, unidades_botellas, unidades_extracciones, coste_botellas, coste_extracciones,
-                                    precio_mano_obra, coste_total_bolsas, total_kg, bolsas, granel_gestion, tipo_envio, recargo, iva_aplicado, total, envio)
+                                    precio_mano_obra, coste_total_bolsas, total_kg, bolsas, granel_gestion, total_precio_granel_pactado, tipo_envio, recargo, iva_aplicado, total, envio)
             
             pdf_data = pdf_buffer.getvalue()
             file_name = "presupuesto_innovation_crafters.pdf"
@@ -719,6 +742,7 @@ elif st.session_state.current_page == "presupuesto":
                 "Total Kg": total_kg,
                 "Bolsas (Detalle)": bolsas,
                 "Gestión Granel": granel_gestion,
+                "Total Precio Granel Pactado": total_precio_granel_pactado, # New field
                 "Tipo Envío": tipo_envio,
                 "Recargo Equivalencia": recargo,
                 "IVA Aplicado": iva_aplicado,
@@ -735,4 +759,3 @@ elif st.session_state.current_page == "presupuesto":
                 st.rerun()
             else:
                 st.error(lang["error_email"])
-
